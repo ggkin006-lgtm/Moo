@@ -1,0 +1,244 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "GOMVR0",
+   LoadingTitle = "GOMVR0 Script",
+   LoadingSubtitle = "by Delta",
+   ConfigurationSaving = {
+      Enabled = false
+   }
+})
+
+local MainTab = Window:CreateTab("Main Menu", 4483362458)
+
+-- 1. บิน + ปรับความเร็วบิน (ควบคุมเอง)
+local flying = false
+local flySpeed = 50
+local flyBodyVel, flyBodyGyro
+
+MainTab:CreateToggle({
+   Name = "1. เปิด/ปิด บิน (Fly)",
+   CurrentValue = false,
+   Callback = function(Value)
+      flying = Value
+      local player = game.Players.LocalPlayer
+      local character = player.Character or player.CharacterAdded:Wait()
+      local hrp = character:WaitForChild("HumanoidRootPart")
+
+      if flying then
+         flyBodyVel = Instance.new("BodyVelocity")
+         flyBodyVel.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+         flyBodyVel.Velocity = Vector3.zero
+         flyBodyVel.Parent = hrp
+
+         flyBodyGyro = Instance.new("BodyGyro")
+         flyBodyGyro.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+         flyBodyGyro.CFrame = hrp.CFrame
+         flyBodyGyro.Parent = hrp
+
+         task.spawn(function()
+            local camera = workspace.CurrentCamera
+            while flying do
+               task.wait()
+               local moveDir = Vector3.zero
+               local UIS = game:GetService("UserInputService")
+               
+               if UIS:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + camera.CFrame.LookVector end
+               if UIS:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - camera.CFrame.LookVector end
+               if UIS:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - camera.CFrame.RightVector end
+               if UIS:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + camera.CFrame.RightVector end
+               if UIS:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0, 1, 0) end
+               if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir = moveDir - Vector3.new(0, 1, 0) end
+
+               flyBodyVel.Velocity = moveDir * flySpeed
+               flyBodyGyro.CFrame = camera.CFrame
+            end
+         end)
+      else
+         if flyBodyVel then flyBodyVel:Destroy() end
+         if flyBodyGyro then flyBodyGyro:Destroy() end
+      end
+   end,
+})
+
+MainTab:CreateSlider({
+   Name = "ปรับความเร็วบิน",
+   Range = {10, 300},
+   Increment = 5,
+   CurrentValue = 50,
+   Callback = function(Value)
+      flySpeed = Value
+   end,
+})
+
+-- 2. วิ่งเร็ว
+MainTab:CreateSlider({
+   Name = "2. ปรับความเร็วการเดิน/วิ่ง",
+   Range = {16, 250},
+   Increment = 2,
+   CurrentValue = 16,
+   Callback = function(Value)
+      local player = game.Players.LocalPlayer
+      if player.Character and player.Character:FindFirstChild("Humanoid") then
+         player.Character.Humanoid.WalkSpeed = Value
+      end
+   end,
+})
+
+-- 3. เดินทะลุสิ่งขวางกั้น (Noclip)
+local noclip = false
+MainTab:CreateToggle({
+   Name = "3. เดินทะลุทุกอย่าง (Noclip)",
+   CurrentValue = false,
+   Callback = function(Value)
+      noclip = Value
+      game:GetService("RunService").Stepped:Connect(function()
+         if noclip then
+            local char = game.Players.LocalPlayer.Character
+            if char then
+               for _, v in pairs(char:GetDescendants()) do
+                  if v:IsA("BasePart") then
+                     v.CanCollide = false
+                  end
+               end
+            end
+         end
+      end)
+   end,
+})
+
+-- 4. มองทะลุ/มองเห็นผู้เล่น (ESP)
+local espEnabled = false
+MainTab:CreateToggle({
+   Name = "4. มองทะลุผู้เล่น (ESP)",
+   CurrentValue = false,
+   Callback = function(Value)
+      espEnabled = Value
+      for _, player in pairs(game.Players:GetPlayers()) do
+         if player ~= game.Players.LocalPlayer and player.Character then
+            if espEnabled then
+               if not player.Character:FindFirstChild("Highlight") then
+                  local hl = Instance.new("Highlight")
+                  hl.Parent = player.Character
+                  hl.FillColor = Color3.fromRGB(255, 0, 0)
+               end
+            else
+               if player.Character:FindFirstChild("Highlight") then
+                  player.Character.Highlight:Destroy()
+               end
+            end
+         end
+      end
+   end,
+})
+
+-- 5. ตีไกล + ตีเอง (Auto Attack)
+local autoAttack = false
+MainTab:CreateToggle({
+   Name = "5. ตีอัตโนมัติ (Auto Attack)",
+   CurrentValue = false,
+   Callback = function(Value)
+      autoAttack = Value
+      task.spawn(function()
+         while autoAttack do
+            task.wait(0.1)
+            local char = game.Players.LocalPlayer.Character
+            if char then
+               local tool = char:FindFirstChildOfClass("Tool")
+               if tool then
+                  tool:Activate()
+               end
+            end
+         end
+      end)
+   end,
+})
+
+-- 6. ขยายระยะการโจมตี/ดาเมจ (Reach Range)
+local reachEnabled = false
+local reachDistance = 500
+
+MainTab:CreateToggle({
+   Name = "6. เปิด/ปิด ขยายระยะตี",
+   CurrentValue = false,
+   Callback = function(Value)
+      reachEnabled = Value
+      task.spawn(function()
+         while reachEnabled do
+            task.wait(0.5)
+            local char = game.Players.LocalPlayer.Character
+            if char then
+               local tool = char:FindFirstChildOfClass("Tool")
+               if tool and tool:FindFirstChild("Handle") then
+                  tool.Handle.Size = Vector3.new(reachDistance, reachDistance, reachDistance)
+                  tool.Handle.Transparency = 0.8
+                  tool.Handle.CanCollide = false
+               end
+            end
+         end
+      end)
+   end,
+})
+
+MainTab:CreateSlider({
+   Name = "ขนาดระยะตี (ขอไว้ 500)",
+   Range = {10, 500},
+   Increment = 10,
+   CurrentValue = 500,
+   Callback = function(Value)
+      reachDistance = Value
+   end,
+})
+
+-- 7. วาร์ป + กระโดดไม่จำกัด
+MainTab:CreateButton({
+   Name = "7. วาร์ปไปยังจุดที่คลิก (Click TP)",
+   Callback = function()
+      local mouse = game.Players.LocalPlayer:GetMouse()
+      local char = game.Players.LocalPlayer.Character
+      if char and mouse.Hit then
+         char:MoveTo(mouse.Hit.p)
+      end
+   end,
+})
+
+local infiniteJump = false
+MainTab:CreateToggle({
+   Name = "7. กระโดดไม่จำกัด (Infinite Jump)",
+   CurrentValue = false,
+   Callback = function(Value)
+      infiniteJump = Value
+   end,
+})
+
+game:GetService("UserInputService").JumpRequest:Connect(function()
+   if infiniteJump then
+      local char = game.Players.LocalPlayer.Character
+      if char and char:FindFirstChildOfClass("Humanoid") then
+         char:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+      end
+   end
+end)
+
+-- 8. ฆ่าเป้าหมายใกล้ตัวทันที
+MainTab:CreateButton({
+   Name = "8. ฆ่าสิ่งใกล้ตัวให้ตายหมด",
+   Callback = function()
+      local player = game.Players.LocalPlayer
+      local char = player.Character
+      if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+      
+      local myPos = char.HumanoidRootPart.Position
+      for _, target in pairs(workspace:GetDescendants()) do
+         if target:FindFirstChildOfClass("Humanoid") and target ~= char then
+            local targetHrp = target:FindFirstChild("HumanoidRootPart") or target:FindFirstChild("Torso")
+            if targetHrp then
+               local dist = (targetHrp.Position - myPos).Magnitude
+               if dist <= 100 then -- ระยะ 100 บล็อกรอบตัว
+                  target:FindFirstChildOfClass("Humanoid").Health = 0
+               end
+            end
+         end
+      end
+   end,
+})
